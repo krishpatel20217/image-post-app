@@ -1,0 +1,122 @@
+step-1 create app.js in src folder then then as i have already installed express and mongoose so first require express
+them initiate express by const app = express(); then export app by module.exports = app;
+
+step-2 created server.js then require app and do 
+app.listen(3000,()=>{
+    console.log("server is running on port 3000");   
+})
+
+step-3 make .env and store keys in that also do install npm i dotenv and require it and start config method in server.js
+require("dotenv").config();
+
+step-4 create DB folder under src and inside DB folder create DB.js in which we have to write db connect code
+where require mongoose first and create create connectDB function and export it 
+const mongoose = require('mongoose')
+async function connectDB(){
+  await  mongoose.connect(process.env.MONGO_URI);
+  console.log("connected to DB"); 
+}
+module.exports = connectDB;
+
+step-5 now create model so for that create models folder under src inside that create post.model.js in which require mongoose and create schema then create model and export model variable
+const mongoose = require("mongoose");
+const postSchema = new mongoose.Schema({
+    image: String,
+    caption: String,
+})
+const postModel = new mongoose.model("post",postSchema);
+module.exports = postModel;
+
+step-6 now as we know we use a midelware for raw data to express redable format so we use express.json()   
+=> app.use(express.json());
+but now we are sending a file so we have to use multer so first install npm i multerthen in app.js
+const multer = require('multer');
+const upload = multer({ storage: multer.memoryStorage() })
+upload.single("image") // .single will take single file and attribute name image
+so now this two function will give
+console.log(req.body);  //caption 
+console.log(req.file);  //for image this will give too much things but in that main thing is buffer
+
+
+step-7 now from this req.file we will take buffer and using imagekit we will convert buffer to image url
+so for that we create a services folder inside src and in that we create storage.service.js 
+and inside that 
+const {ImageKit} = require('@imagekit/nodejs')
+
+const imagekit = new ImageKit({
+    privateKey : process.env.IMAGEKIT_PRIVATE_KEY,
+})
+
+async function uploadFile(buffer) {
+    const result = await imagekit.files.upload({
+        file: buffer.toString("base64"),
+        fileName : "image.jpg"
+    })
+   return result;
+}
+
+module.exports = uploadFile;
+
+step-8 now require uploadFile and use const result = await uploadFile(req.file.buffer)
+
+now do as usual do post method 
+const post = await postModel.create({
+        image: result.url,
+        caption: req.body.caption
+    })
+    return res.status(201).json({
+        message : "post created successfully",
+        post
+    })
+    
+app.get("/posts",async(req,res)=>{
+    const posts = await postModel.find();
+    return res.status(200).json({
+        message: "posts fetched successfully",
+        posts
+    })
+})
+
+so this is how backend is completed 
+----------------------------------------------------------------------------------------------------------------------------------
+react-router-dom , axios , cors
+
+now create a CreatePost page and Feed page and did basic page design using react then comes to feed.jsx in which 
+first created const [posts,setPosts] = useState([]) in which we will store the data
+now in feed.jsx we want that as soon as the page load we want all the posts so we used use effect
+in which we used axios for api
+useEffect(()=>{
+        axios.get("http://localhost:3000/posts")
+        .then((res)=>{
+            setPosts(res.data.posts)
+            
+        })
+    },[])
+
+and now used cors so that we can fetch data 
+
+and in createpost we did
+  const navigate = useNavigate()
+
+const handleSubmit = async (e) => {
+e.preventDefault();
+
+
+ const formData = new FormData(e.target);
+
+ axios.post("http://localhost:3000/create-post",formData)
+ .then((res)=>{
+  navigate("/feed")
+  
+ })
+ .catch((err)=>{
+  console.log(err);
+  alert("error in creating post")
+  
+ })
+
+
+}
+
+newely we used useNavigate() hook
+
